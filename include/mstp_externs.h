@@ -84,7 +84,7 @@ extern void mstpdata_vlan_port_db_init();
 extern PORT_MASK* mstpdata_get_port_mask_for_vlan(VLAN_ID vlan_id);
 extern BITMAP_T* mstpdata_get_vlan_mask_for_port(PORT_ID port_id);
 extern void mstpdata_update_port_mask_for_vlan(VLAN_ID vlan_id, PORT_MASK *port_mask, UINT8 add);
-extern void mstpdata_update_port_vlan(PORT_ID port_id, VLAN_ID vlan_id, UINT8 add);
+extern bool mstpdata_update_port_vlan(PORT_ID port_id, VLAN_ID vlan_id, UINT8 add);
 extern bool mstpdata_is_vlan_present(VLAN_ID vlan_id);
 extern void mstpdata_update_untag_vlan_for_port(PORT_ID port_id, VLAN_ID vlan_id);
 extern VLAN_ID mstpdata_get_untag_vlan_for_port(PORT_ID port_id);

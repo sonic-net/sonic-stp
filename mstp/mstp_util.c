@@ -1195,9 +1195,18 @@ static void mstptimer_update(MSTP_INDEX mstp_index, PORT_ID port_number)
             SET_BIT(cport->modified_fields, MSTP_PORT_MEMBER_REM_TIME_BIT);
         }
     }
-    
-    mstp_flush(mstp_index, port_number);
-   
+
+    /* Retry a flush the topology change machine asked for but could not
+     * complete. fdbFlush stays set until mstp_flush() succeeds, so a converged
+     * port with nothing pending never flushes. An edge port drops it, as the
+     * topology change machine does: its hosts did not move. */
+    if (cport->fdbFlush)
+    {
+        if (mstp_port->operEdge || mstp_flush(mstp_index, port_number))
+        {
+            cport->fdbFlush = false;
+        }
+    }
 }
 
 /*****************************************************************************/
