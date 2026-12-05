@@ -286,15 +286,15 @@ void stptest_mstp_global_config(void)
     msg.forward_delay = MSTP_DFLT_FORWARD_DELAY;
     msg.hello_time = MSTP_DFLT_HELLO_TIME;
     msg.max_age = MSTP_DFLT_MAX_AGE;
-    msg.max_hop = MSTP_DFLT_MAX_HOPS;
+    msg.max_hops = MSTP_DFLT_MAX_HOPS;
 
     stptest_send_ipc(STP_MST_GLOBAL_CONFIG, L2_MSTP, &msg, sizeof(msg));
 }
 
 void stptest_mstp_add_instance(uint16_t mst_id, const uint16_t *vlans, uint16_t vlan_count)
 {
-    char buffer[sizeof(MST_INST_CONFIG_MSG) + 64 * sizeof(VLAN_LIST)];
-    MST_INST_CONFIG_MSG *msg = (MST_INST_CONFIG_MSG *)buffer;
+    char buffer[sizeof(STP_MST_INST_CONFIG_MSG) + 64 * sizeof(VLAN_LIST)];
+    STP_MST_INST_CONFIG_MSG *msg = (STP_MST_INST_CONFIG_MSG *)buffer;
     uint16_t i;
 
     sys_assert(vlan_count <= 64);
@@ -308,7 +308,7 @@ void stptest_mstp_add_instance(uint16_t mst_id, const uint16_t *vlans, uint16_t 
         msg->vlan_list[i].vlan_id = vlans[i];
 
     stptest_send_ipc(STP_MST_INST_CONFIG, L2_MSTP, buffer,
-                     sizeof(MST_INST_CONFIG_MSG) + vlan_count * sizeof(VLAN_LIST));
+                     sizeof(STP_MST_INST_CONFIG_MSG) + vlan_count * sizeof(VLAN_LIST));
 }
 
 void stptest_mstp_vlan_ports(uint16_t vlan_id, int add)
@@ -356,7 +356,7 @@ void stptest_mstp_port_config(const char *ifname, int enabled)
     snprintf(msg.intf_name, IFNAMSIZ, "%s", ifname);
     msg.enabled = enabled ? 1 : 0;
     msg.bpdu_guard = 1;
-    msg.edge = 1;
+    msg.edge_port = 1;
     msg.link_type = AUTO;
     msg.path_cost = 0;
     msg.priority = -1;
