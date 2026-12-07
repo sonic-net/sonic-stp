@@ -87,6 +87,13 @@ void stptest_mstp_region_name_octets(uint8_t *out);
 void stptest_mstp_global_delete(void);
 /* The region name the bridge runs with. */
 const char *stptest_mstp_region_name(void);
+/* A link event for the port in MST mode. */
+void stptest_mstp_port_up(const char *ifname);
+void stptest_mstp_port_down(const char *ifname);
+/* How many error-level log lines containing `needle` the daemon has written
+ * since the last reset. */
+unsigned int stptest_error_log_count(const char *needle);
+void stptest_reset_error_log(void);
 /* Recomputes the MST configuration digest and copies its 16 bytes to `out`. */
 void stptest_mstp_config_digest(uint8_t *out);
 

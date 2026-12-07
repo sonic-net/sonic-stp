@@ -48,6 +48,7 @@ stp_tests_SOURCES = tests/stpd_driver.c tests/fake_kernel.c \
                     tests/test_mstp_config_digest.cpp \
                     tests/test_mstp_fdb_flush.cpp \
                     tests/test_mstp_initial_sync.cpp \
+                    tests/test_mstp_ptx_disabled_port.cpp \
                     tests/test_mstp_region_name.cpp \
                     tests/test_mstp_region_name_length.cpp \
                     tests/test_mstp_tc_propagation.cpp \
@@ -57,8 +58,9 @@ stp_tests_CPPFLAGS = -I $(top_srcdir) -I ./include -I lib -I tests
 stp_tests_CFLAGS = -Wall -Wno-error=address-of-packed-member
 stp_tests_CXXFLAGS = -std=c++17 -Wall
 
-# tests/fake_kernel.c stands in for both of these.
-stp_tests_LDFLAGS = -Wl,--wrap=system -Wl,--wrap=stp_pkt_sock_create
+# tests/fake_kernel.c stands in for these.
+stp_tests_LDFLAGS = -Wl,--wrap=system -Wl,--wrap=stp_pkt_sock_create \
+                    -Wl,--wrap=applog_write
 
 stp_tests_LDADD = libstp.a \
                   lib/libcommonstp.a \

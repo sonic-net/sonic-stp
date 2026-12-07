@@ -811,3 +811,13 @@ void stptest_mstp_region_name_octets(uint8_t *out)
 {
     memcpy(out, mstpdata_get_bridge()->mstConfigId.name, MSTP_NAME_LENGTH);
 }
+
+void stptest_mstp_port_up(const char *ifname)
+{
+    mstpmgr_port_event(stptest_port_id(ifname), true);
+}
+
+void stptest_mstp_port_down(const char *ifname)
+{
+    mstpmgr_port_event(stptest_port_id(ifname), false);
+}
