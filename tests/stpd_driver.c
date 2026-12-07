@@ -788,3 +788,26 @@ const char *stptest_mstp_region_name(void)
     MSTP_BRIDGE *bridge = mstpdata_get_bridge();
     return bridge ? (const char *)bridge->mstConfigId.name : "";
 }
+
+/* The region name as stpmgrd sends it: the field is filled, with no NUL when
+ * the name is as long as the field. */
+void stptest_mstp_global_config_name(const char *name)
+{
+    STP_MST_GLOBAL_CONFIG_MSG msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.opcode = STP_SET_COMMAND;
+    msg.revision_number = 1;
+    memcpy(msg.name, name, strnlen(name, sizeof(msg.name)));
+    msg.forward_delay = MSTP_DFLT_FORWARD_DELAY;
+    msg.hello_time = MSTP_DFLT_HELLO_TIME;
+    msg.max_age = MSTP_DFLT_MAX_AGE;
+    msg.max_hop = MSTP_DFLT_MAX_HOPS;
+
+    stptest_send_ipc(STP_MST_GLOBAL_CONFIG, L2_MSTP, &msg, sizeof(msg));
+}
+
+void stptest_mstp_region_name_octets(uint8_t *out)
+{
+    memcpy(out, mstpdata_get_bridge()->mstConfigId.name, MSTP_NAME_LENGTH);
+}

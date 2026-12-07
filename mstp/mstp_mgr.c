@@ -1309,7 +1309,9 @@ static bool mstpmgr_config_name(UINT8 *name)
         return true;
     }
     memset(mstp_bridge->mstConfigId.name, 0, MSTP_NAME_LENGTH);
-    strncpy(mstp_bridge->mstConfigId.name, name, (MSTP_NAME_LENGTH - 1));
+    /* The name fills the field when it is 32 characters long; it is sent as
+     * 32 octets, not as a string. */
+    strncpy(mstp_bridge->mstConfigId.name, name, MSTP_NAME_LENGTH);
 
     mstpmgr_restart();
     return true;
@@ -2500,8 +2502,8 @@ void mstpmgr_process_mstp_global_config_msg(void *msg)
     {
         if(pmsg->name[0] != '\0')
         {
-            STP_LOG_INFO("[CONFIG] name %s", pmsg->name);
-            if(strcmp(pmsg->name, "null") == 0)
+            STP_LOG_INFO("[CONFIG] name %.*s", MSTP_NAME_LENGTH, pmsg->name);
+            if(strncmp(pmsg->name, "null", MSTP_NAME_LENGTH) == 0)
             {
                 memset(pmsg->name, 0, MSTP_NAME_LENGTH);
             }
