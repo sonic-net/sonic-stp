@@ -48,6 +48,7 @@ stp_tests_SOURCES = tests/stpd_driver.c tests/fake_kernel.c \
                     tests/test_mstp_config_digest.cpp \
                     tests/test_mstp_fdb_flush.cpp \
                     tests/test_mstp_initial_sync.cpp \
+                    tests/test_mstp_region_name.cpp \
                     tests/test_mstp_tc_propagation.cpp \
                     tests/test_path_cost.cpp
 

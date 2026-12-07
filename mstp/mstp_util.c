@@ -184,7 +184,7 @@ MSTP_MSTI_PORT * mstputil_get_msti_port(MSTP_MSTID mstid, PORT_ID port_number)
 /*****************************************************************************/
 void mstputil_get_default_name(UINT8 *name, UINT32 name_length)
 {
-	union { UINT8 b[6]; MAC_ADDRESS s; } mac_address;
+	const UINT8 *mac = (const UINT8 *)&g_stp_base_mac_addr;
 
 	if (name == NULL)
 		return;
@@ -192,18 +192,11 @@ void mstputil_get_default_name(UINT8 *name, UINT32 name_length)
 	if (name_length < MSTP_NAME_LENGTH)
 		return;
 
-    //populate base mac 
-    HOST_TO_NET_MAC(&mac_address.s, &g_stp_base_mac_addr);
-
-    snprintf(name, name_length,
+	// The base MAC is kept as the six bytes stpmgrd sent, already in the
+	// order they are written.
+	snprintf(name, name_length,
 		"%02x-%02x-%02x-%02x-%02x-%02x",
-		mac_address.b[0],
-		mac_address.b[1],
-		mac_address.b[2],
-		mac_address.b[3],
-		mac_address.b[4],
-		mac_address.b[5]
-	);
+		mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
 /*****************************************************************************/

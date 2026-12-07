@@ -772,3 +772,19 @@ void stptest_mstp_config_digest(uint8_t *out)
     mstputil_compute_message_digest(false);
     memcpy(out, bridge->mstConfigId.config_digest, sizeof(bridge->mstConfigId.config_digest));
 }
+
+void stptest_mstp_global_delete(void)
+{
+    STP_MST_GLOBAL_CONFIG_MSG msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.opcode = STP_DEL_COMMAND;
+
+    stptest_send_ipc(STP_MST_GLOBAL_CONFIG, L2_MSTP, &msg, sizeof(msg));
+}
+
+const char *stptest_mstp_region_name(void)
+{
+    MSTP_BRIDGE *bridge = mstpdata_get_bridge();
+    return bridge ? (const char *)bridge->mstConfigId.name : "";
+}
