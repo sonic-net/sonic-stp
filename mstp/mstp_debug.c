@@ -679,43 +679,62 @@ void mstpdm_mstp_port(PORT_ID port_number)
 }
 
 /*****************************************************************************/
+/* mstpdebug_print_cist_class: CIST bridge block (no ports)                  */
+/*****************************************************************************/
+static void mstpdebug_print_cist_class(MSTP_CIST_BRIDGE *cist_bridge)
+{
+	STP_DUMP("\nCIST CLASS (MST ID %d)", cist_bridge->co.mstid);
+	STP_DUMP("\n=====================\n");
+	mstpdebug_print_common_bridge(&cist_bridge->co);
+	STP_DUMP("bridgePriority\n"); mstpdebug_print_cist_vector(&(cist_bridge->bridgePriority));
+	STP_DUMP("rootPriority\n"); mstpdebug_print_cist_vector(&(cist_bridge->rootPriority));
+	STP_DUMP("bridgeTimes "); mstpdebug_print_cist_times(&(cist_bridge->bridgeTimes));
+	STP_DUMP("rootTimes "); mstpdebug_print_cist_times(&(cist_bridge->rootTimes));
+	STP_DUMP("\n");
+}
+
+/*****************************************************************************/
+/* mstpdebug_print_msti_class: MSTI bridge block (no ports)                  */
+/*****************************************************************************/
+static void mstpdebug_print_msti_class(MSTP_MSTI_BRIDGE *msti_bridge)
+{
+	STP_DUMP("\nMSTI CLASS (MST ID %d)", msti_bridge->co.mstid);
+	STP_DUMP("\n=====================\n");
+	mstpdebug_print_common_bridge(&msti_bridge->co);
+	STP_DUMP("bridgePriority\n"); mstpdebug_print_msti_vector(&(msti_bridge->bridgePriority));
+	STP_DUMP("rootPriority\n"); mstpdebug_print_msti_vector(&(msti_bridge->rootPriority));
+	STP_DUMP("bridgeTimes "); mstpdebug_print_msti_times(&(msti_bridge->bridgeTimes));
+	STP_DUMP("rootTimes "); mstpdebug_print_msti_times(&(msti_bridge->rootTimes));
+	STP_DUMP("\n");
+}
+
+/*****************************************************************************/
 /* mstpdm_cist: dumps the common spanning tree instance bridge structure     */
 /*****************************************************************************/
 void mstpdm_cist()
 {
 	MSTP_BRIDGE *mstp_bridge = mstpdata_get_bridge();
 	MSTP_CIST_BRIDGE *cist_bridge;
-    PORT_ID port_number;
-    MSTP_COMMON_BRIDGE *cbridge;
+	PORT_ID port_number;
 
-	if(mstp_bridge == NULL)
+	if (mstp_bridge == NULL)
 	{
 		STP_DUMP("mstp_bridge INVALID");
 		return;
 	}
 
 	cist_bridge = MSTP_GET_CIST_BRIDGE(mstp_bridge);
+	if (!cist_bridge)
+		return;
 
-    if(!cist_bridge)
-         return;
+	mstpdebug_print_cist_class(cist_bridge);
 
-	STP_DUMP("\nCIST CLASS (MST ID %d)",cist_bridge->co.mstid);
-	STP_DUMP("\n=====================\n");
-	
-	mstpdebug_print_common_bridge(&cist_bridge->co);
-
-	STP_DUMP("bridgePriority\n"); mstpdebug_print_cist_vector(&(cist_bridge->bridgePriority));
-	STP_DUMP("rootPriority\n"); mstpdebug_print_cist_vector(&(cist_bridge->rootPriority));
-	STP_DUMP("bridgeTimes "); mstpdebug_print_cist_times(&(cist_bridge->bridgeTimes));
-	STP_DUMP("rootTimes "); mstpdebug_print_cist_times(&(cist_bridge->rootTimes));
-	STP_DUMP("\n");
-
-    port_number = port_mask_get_first_port(mstp_bridge->control_mask);
-    while (port_number != BAD_PORT_ID)
-    {
-        mstpdm_cist_port(port_number);
-        port_number = port_mask_get_next_port(mstp_bridge->control_mask, port_number);
-    }
+	port_number = port_mask_get_first_port(mstp_bridge->control_mask);
+	while (port_number != BAD_PORT_ID)
+	{
+		mstpdm_cist_port(port_number);
+		port_number = port_mask_get_next_port(mstp_bridge->control_mask, port_number);
+	}
 
 	mstpdebug_print_port_state(MSTP_INDEX_CIST, mstp_bridge->enable_mask);
 	STP_DUMP("\n");
@@ -815,15 +834,7 @@ void mstpdm_msti(MSTP_MSTID mstid)
 	}
 	
 
-    STP_DUMP("\nMSTI CLASS (MST ID %d)",msti_bridge->co.mstid);
-    STP_DUMP("\n=====================\n");
-
-	mstpdebug_print_common_bridge(&msti_bridge->co);
-
-	STP_DUMP("bridgePriority\n"); mstpdebug_print_msti_vector(&(msti_bridge->bridgePriority));
-	STP_DUMP("rootPriority\n"); mstpdebug_print_msti_vector(&(msti_bridge->rootPriority));
-	STP_DUMP("bridgeTimes "); mstpdebug_print_msti_times(&(msti_bridge->bridgeTimes));
-	STP_DUMP("rootTimes "); mstpdebug_print_msti_times(&(msti_bridge->rootTimes));
+	mstpdebug_print_msti_class(msti_bridge);
 
     port_number = port_mask_get_first_port(msti_bridge->co.portmask);
     while (port_number != BAD_PORT_ID)
@@ -1145,9 +1156,7 @@ void mstpdbg_process_ctl_msg(void *msg)
         {
             port_number = stp_intf_get_port_id_by_name(pmsg->intf_name);
             if (port_number != BAD_PORT_ID)
-            {
                 mstpdm_mstp_port(port_number);
-            }
             break;
         }
         case STP_CTL_SET_DBG:
@@ -1254,6 +1263,23 @@ void mstpdbg_process_ctl_msg(void *msg)
                 mstpmgr_clear_port_statistics(port_number);
                 MSTP_DUMP("Stats cleared for %s\n", pmsg->intf_name);
             }
+            break;
+        }
+
+        case STP_CTL_CLEAR_MST:
+        {
+            MSTP_MSTID mstid = (MSTP_MSTID)pmsg->mst_id;
+
+            if (!MSTP_IS_CIST_MSTID(mstid) && !MSTP_IS_VALID_MSTID(mstid))
+            {
+                MSTP_DUMP("error - mstid %u is invalid\n", mstid);
+                break;
+            }
+
+            if (mstpmgr_clear_mstid_statistics(mstid))
+                MSTP_DUMP("Stats cleared for MST %u\n", mstid);
+            else
+                MSTP_DUMP("MST %u not configured or has no member ports\n", mstid);
             break;
         }
     }
