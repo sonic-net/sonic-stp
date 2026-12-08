@@ -55,3 +55,44 @@ const char *stptest_last_kernel_command_containing(const char *needle)
     }
     return "";
 }
+
+/* Error-level log lines the daemon wrote, newest last, so a test can check
+ * that a scenario logs no error. Nothing is passed on to syslog. */
+#define STPTEST_ERR_LOG_SLOTS 64
+#define STPTEST_ERR_LOG_LEN 160
+
+static char g_err_logs[STPTEST_ERR_LOG_SLOTS][STPTEST_ERR_LOG_LEN];
+static unsigned int g_err_log_count;
+
+int __wrap_applog_write(int level, const char *fmt, ...)
+{
+    va_list ap;
+
+    if (level != APP_LOG_LEVEL_ERR)
+        return 0;
+
+    va_start(ap, fmt);
+    vsnprintf(g_err_logs[g_err_log_count % STPTEST_ERR_LOG_SLOTS], STPTEST_ERR_LOG_LEN, fmt, ap);
+    va_end(ap);
+    g_err_log_count++;
+    return 0;
+}
+
+unsigned int stptest_error_log_count(const char *needle)
+{
+    unsigned int kept = g_err_log_count < STPTEST_ERR_LOG_SLOTS ? g_err_log_count : STPTEST_ERR_LOG_SLOTS;
+    unsigned int i, hits = 0;
+
+    for (i = 0; i < kept; i++)
+    {
+        if (strstr(g_err_logs[i], needle))
+            hits++;
+    }
+    return hits;
+}
+
+void stptest_reset_error_log(void)
+{
+    g_err_log_count = 0;
+    memset(g_err_logs, 0, sizeof(g_err_logs));
+}
