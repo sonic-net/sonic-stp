@@ -159,8 +159,8 @@ static void stptest_send_raw_ipc(int msg_type, L2_PROTO_MODE proto_mode,
 
 void stptest_send_mst_instance_bogus_vlan_count(uint16_t mst_id, int claimed_count)
 {
-    char buffer[sizeof(MST_INST_CONFIG_MSG) + sizeof(VLAN_LIST)];
-    MST_INST_CONFIG_MSG *msg = (MST_INST_CONFIG_MSG *)buffer;
+    char buffer[sizeof(STP_MST_INST_CONFIG_MSG) + sizeof(VLAN_LIST)];
+    STP_MST_INST_CONFIG_MSG *msg = (STP_MST_INST_CONFIG_MSG *)buffer;
 
     memset(buffer, 0, sizeof(buffer));
     msg->opcode = STP_SET_COMMAND;
@@ -205,8 +205,8 @@ void stptest_send_pvst_vlan_bogus_port_count(uint16_t vlan_id, int claimed_count
 
 void stptest_send_mst_instance_inflated_msg_len(uint16_t mst_id, int claimed_count)
 {
-    char buffer[sizeof(MST_INST_CONFIG_MSG) + sizeof(VLAN_LIST)];
-    MST_INST_CONFIG_MSG *msg = (MST_INST_CONFIG_MSG *)buffer;
+    char buffer[sizeof(STP_MST_INST_CONFIG_MSG) + sizeof(VLAN_LIST)];
+    STP_MST_INST_CONFIG_MSG *msg = (STP_MST_INST_CONFIG_MSG *)buffer;
 
     memset(buffer, 0, sizeof(buffer));
     msg->opcode = STP_SET_COMMAND;
@@ -217,7 +217,7 @@ void stptest_send_mst_instance_inflated_msg_len(uint16_t mst_id, int claimed_cou
 
     /* Room for one VLAN on the wire, msg_len claiming room for many. */
     stptest_send_raw_ipc(STP_MST_INST_CONFIG, L2_MSTP, buffer, sizeof(buffer),
-                         (unsigned int)(sizeof(MST_INST_CONFIG_MSG) +
+                         (unsigned int)(sizeof(STP_MST_INST_CONFIG_MSG) +
                                         (size_t)claimed_count * sizeof(VLAN_LIST)));
 }
 
@@ -409,7 +409,7 @@ void stptest_mstp_global_config(void)
     msg.forward_delay = MSTP_DFLT_FORWARD_DELAY;
     msg.hello_time = MSTP_DFLT_HELLO_TIME;
     msg.max_age = MSTP_DFLT_MAX_AGE;
-    msg.max_hop = MSTP_DFLT_MAX_HOPS;
+    msg.max_hops = MSTP_DFLT_MAX_HOPS;
 
     stptest_send_ipc(STP_MST_GLOBAL_CONFIG, L2_MSTP, &msg, sizeof(msg));
 }
@@ -422,8 +422,8 @@ void stptest_mstp_add_instance(uint16_t mst_id, const uint16_t *vlans, uint16_t 
 void stptest_mstp_instance_msg(uint16_t mst_id, int set, int priority,
                                const uint16_t *vlans, uint16_t vlan_count)
 {
-    char buffer[sizeof(MST_INST_CONFIG_MSG) + 64 * sizeof(VLAN_LIST)];
-    MST_INST_CONFIG_MSG *msg = (MST_INST_CONFIG_MSG *)buffer;
+    char buffer[sizeof(STP_MST_INST_CONFIG_MSG) + 64 * sizeof(VLAN_LIST)];
+    STP_MST_INST_CONFIG_MSG *msg = (STP_MST_INST_CONFIG_MSG *)buffer;
     uint16_t i;
 
     sys_assert(vlan_count <= 64);
@@ -437,20 +437,20 @@ void stptest_mstp_instance_msg(uint16_t mst_id, int set, int priority,
         msg->vlan_list[i].vlan_id = vlans[i];
 
     stptest_send_ipc(STP_MST_INST_CONFIG, L2_MSTP, buffer,
-                     sizeof(MST_INST_CONFIG_MSG) + vlan_count * sizeof(VLAN_LIST));
+                     sizeof(STP_MST_INST_CONFIG_MSG) + vlan_count * sizeof(VLAN_LIST));
 }
 
 /* An instance mapping `count` consecutive VLANs from `first_vlan`, as one
  * message; with a few thousand VLANs it is far larger than a page. */
 void stptest_mstp_add_instance_range(uint16_t mst_id, uint16_t first_vlan, uint16_t count)
 {
-    static char buffer[sizeof(MST_INST_CONFIG_MSG) + 4096 * sizeof(VLAN_LIST)];
-    MST_INST_CONFIG_MSG *msg = (MST_INST_CONFIG_MSG *)buffer;
+    static char buffer[sizeof(STP_MST_INST_CONFIG_MSG) + 4096 * sizeof(VLAN_LIST)];
+    STP_MST_INST_CONFIG_MSG *msg = (STP_MST_INST_CONFIG_MSG *)buffer;
     uint16_t i;
 
     sys_assert(count <= 4096);
 
-    memset(buffer, 0, sizeof(MST_INST_CONFIG_MSG) + count * sizeof(VLAN_LIST));
+    memset(buffer, 0, sizeof(STP_MST_INST_CONFIG_MSG) + count * sizeof(VLAN_LIST));
     msg->opcode = STP_SET_COMMAND;
     msg->mst_id = mst_id;
     msg->priority = MSTP_DFLT_PRIORITY;
@@ -459,7 +459,7 @@ void stptest_mstp_add_instance_range(uint16_t mst_id, uint16_t first_vlan, uint1
         msg->vlan_list[i].vlan_id = (uint16_t)(first_vlan + i);
 
     stptest_send_ipc(STP_MST_INST_CONFIG, L2_MSTP, buffer,
-                     sizeof(MST_INST_CONFIG_MSG) + count * sizeof(VLAN_LIST));
+                     sizeof(STP_MST_INST_CONFIG_MSG) + count * sizeof(VLAN_LIST));
 }
 
 int stptest_mstp_bridge_priority(uint16_t mst_id)
@@ -539,7 +539,7 @@ void stptest_mstp_port_config(const char *ifname, int enabled)
     snprintf(msg.intf_name, IFNAMSIZ, "%s", ifname);
     msg.enabled = enabled ? 1 : 0;
     msg.bpdu_guard = 1;
-    msg.edge = 1;
+    msg.edge_port = 1;
     msg.link_type = AUTO;
     msg.path_cost = 0;
     msg.priority = -1;
@@ -802,7 +802,7 @@ void stptest_mstp_global_config_name(const char *name)
     msg.forward_delay = MSTP_DFLT_FORWARD_DELAY;
     msg.hello_time = MSTP_DFLT_HELLO_TIME;
     msg.max_age = MSTP_DFLT_MAX_AGE;
-    msg.max_hop = MSTP_DFLT_MAX_HOPS;
+    msg.max_hops = MSTP_DFLT_MAX_HOPS;
 
     stptest_send_ipc(STP_MST_GLOBAL_CONFIG, L2_MSTP, &msg, sizeof(msg));
 }
