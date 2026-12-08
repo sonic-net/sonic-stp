@@ -790,14 +790,19 @@ bool stpmgr_add_control_port(STP_INDEX stp_index, PORT_ID port_number, uint8_t m
 		return false;
 	}
 
+	// Update the tagging before the control_mask check below, because a port
+	// already under control can still change mode. untag_mask decides whether
+	// each BPDU is tagged, so a stale bit puts the wrong header on the wire.
+	if (mode == 0) // UnTagged mode
+		set_mask_bit(stp_class->untag_mask, port_number);
+	else
+		clear_mask_bit(stp_class->untag_mask, port_number);
+
 	// filter out ports that are already part of the control mask
 	if (is_member(stp_class->control_mask, port_number))
 		return true;
 
 	set_mask_bit(stp_class->control_mask, port_number);
-
-    if (mode == 0) // UnTagged mode
-    	set_mask_bit(stp_class->untag_mask, port_number);
 
 	stpmgr_initialize_control_port(stp_class, port_number);
 
@@ -1153,16 +1158,20 @@ static bool stpmgr_config_fastspan(PORT_ID port_id, bool enable)
 
 	if (enable)
 	{
-		if(is_member(g_fastspan_config_mask, port_id))
+		if(is_member(g_fastspan_config_mask, port_id)){
+            stpsync_update_port_fast(stp_intf_get_port_name(port_id), true);
 		    return ret;
+        }
         set_mask_bit(g_fastspan_config_mask, port_id);
         set_mask_bit(g_fastspan_mask, port_id);
         stpsync_update_port_fast(stp_intf_get_port_name(port_id), true);
 	}
 	else
 	{
-		if(!is_member(g_fastspan_config_mask, port_id))
+		if(!is_member(g_fastspan_config_mask, port_id)){
+            stpsync_update_port_fast(stp_intf_get_port_name(port_id), false);
 		    return ret;
+        }
         clear_mask_bit(g_fastspan_config_mask, port_id);
         clear_mask_bit(g_fastspan_mask, port_id);
         stpsync_update_port_fast(stp_intf_get_port_name(port_id), false);
@@ -1352,6 +1361,14 @@ void stpmgr_rx_stp_bpdu(uint16_t vlan_id, uint32_t port_id, char *pkt)
     STP_CONFIG_BPDU			*bpdu = NULL;
     bool 				    flag = true;
 
+    if ( vlan_id == 0 )
+    {
+        // On some systems we get a '0' vlan instead of '1' for an
+        // untagged packet. Since the implementation expects vlan
+        // '1' change vlan '0' to '1' here.
+        vlan_id = 1;
+    }
+
     // check for stp protect configuration.
     if (stpmgr_protect_process(port_id, vlan_id))
     {
@@ -1381,7 +1398,7 @@ void stpmgr_rx_stp_bpdu(uint16_t vlan_id, uint32_t port_id, char *pkt)
     //
     // If vlan_id is NULL and port is untagged on untagged vlan 1 then
     // set vlan_id as 1
-    if (vlan_id == 0 && stputil_is_port_untag(1, port_id))
+    if (stputil_is_port_untag(vlan_id, port_id))
     {
         vlan_id = 1;
     }
@@ -1389,7 +1406,7 @@ void stpmgr_rx_stp_bpdu(uint16_t vlan_id, uint32_t port_id, char *pkt)
     flag = stputil_get_index_from_vlan(vlan_id, &stp_index);
 
     // rstp/stp processing
-    if (!flag)
+    if ((!flag) || (stp_index == STP_INDEX_INVALID))
     {
         if (bpdu->protocol_version_id == STP_VERSION_ID) 
         {
@@ -1447,7 +1464,7 @@ void stpmgr_rx_pvst_bpdu(uint16_t vlan_id, uint32_t port_id, void *pkt)
         if ( bpdu->type != TCN_BPDU_TYPE ) {
             vlan_id = ntohs(bpdu->vlan_id);
         } else {
-             vlan_id = stputil_get_untag_vlan(port_id);
+            vlan_id = stputil_get_untag_vlan(port_id);
         }
 
         if ( !IS_VALID_VLAN( vlan_id ) ) {
@@ -1597,6 +1614,11 @@ static void stpmgr_process_bridge_config_msg(void *msg)
 
         clear_mask(g_stp_enable_mask);
         stp_intf_reset_port_params();
+
+        // The CLI no longer wipes CONFIG_DB port rows on a global disable,
+        // so no per-port DELs arrive; drop all protocol state from APPL_DB
+        // here, as startup does.
+        stpsync_clear_appdb_stp_tables();
     }
 }
 
@@ -1882,6 +1904,11 @@ static void stpmgr_process_vlan_mem_config_msg(void *msg)
         else
         {
         	stpsync_del_port_state(pmsg->intf_name, pmsg->inst_id);
+            /* The port is not in this instance's control mask, so the usual
+            * STP_VLAN_PORT_TABLE cleanup path is skipped and the row can be
+            * left orphaned in APP_DB. Mirror the delete in the if-branch.
+            */
+            stpsync_del_port_class(pmsg->intf_name, pmsg->vlan_id);
         }
     }
 }

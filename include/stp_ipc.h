@@ -120,8 +120,6 @@ typedef struct PORT_ATTR
     char intf_name[IFNAMSIZ];
     int8_t mode;
     uint8_t enabled;
-    // Add padding to align to 4 bytes
-    uint16_t padding;
 } __attribute__((packed)) PORT_ATTR;
 
 typedef struct STP_VLAN_CONFIG_MSG
@@ -153,7 +151,6 @@ typedef struct VLAN_ATTR
     int inst_id;
     int vlan_id;
     int8_t mode;
-    uint8_t padding[3];  // Explicit padding for alignment
 } __attribute__((packed)) VLAN_ATTR;
 
 typedef struct STP_PORT_CONFIG_MSG
@@ -180,7 +177,6 @@ typedef struct STP_VLAN_MEM_CONFIG_MSG
     uint8_t opcode; // enable/disable
     uint8_t enabled;
     int8_t mode;
-    uint8_t padding;  // Explicit padding for alignment
     int vlan_id;
     int inst_id;
     char intf_name[IFNAMSIZ];
@@ -197,7 +193,6 @@ typedef struct STP_MST_GLOBAL_CONFIG_MSG {
     uint8_t     max_age;
     uint8_t     max_hops;
 }__attribute__((packed)) STP_MST_GLOBAL_CONFIG_MSG;
-
 
 typedef struct VLAN_LIST{
     uint16_t    vlan_id;
@@ -303,7 +298,7 @@ STP_IPC_ASSERT_FIELD(STP_BRIDGE_CONFIG_MSG, rootguard_timeout, 2, 4);
 STP_IPC_ASSERT_FIELD(STP_BRIDGE_CONFIG_MSG, base_mac_addr, 6, 6);
 
 /* PORT_ATTR */
-STP_IPC_ASSERT_SIZE(PORT_ATTR, 20);
+STP_IPC_ASSERT_SIZE(PORT_ATTR, 18);
 STP_IPC_ASSERT_FIELD(PORT_ATTR, intf_name, 0, 16);
 STP_IPC_ASSERT_FIELD(PORT_ATTR, mode, 16, 1);
 STP_IPC_ASSERT_FIELD(PORT_ATTR, enabled, 17, 1);
@@ -331,7 +326,7 @@ STP_IPC_ASSERT_FIELD(STP_VLAN_PORT_CONFIG_MSG, path_cost, 25, 4);
 STP_IPC_ASSERT_FIELD(STP_VLAN_PORT_CONFIG_MSG, priority, 29, 4);
 
 /* VLAN_ATTR */
-STP_IPC_ASSERT_SIZE(VLAN_ATTR, 12);
+STP_IPC_ASSERT_SIZE(VLAN_ATTR, 9);
 STP_IPC_ASSERT_FIELD(VLAN_ATTR, inst_id, 0, 4);
 STP_IPC_ASSERT_FIELD(VLAN_ATTR, vlan_id, 4, 4);
 STP_IPC_ASSERT_FIELD(VLAN_ATTR, mode, 8, 1);
@@ -355,15 +350,15 @@ STP_IPC_ASSERT_FIELD(STP_PORT_CONFIG_MSG, count, 37, 4);
 STP_IPC_ASSERT_FIELD(STP_PORT_CONFIG_MSG, vlan_list, 41, 0);
 
 /* STP_VLAN_MEM_CONFIG_MSG */
-STP_IPC_ASSERT_SIZE(STP_VLAN_MEM_CONFIG_MSG, 36);
+STP_IPC_ASSERT_SIZE(STP_VLAN_MEM_CONFIG_MSG, 35);
 STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, opcode, 0, 1);
 STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, enabled, 1, 1);
 STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, mode, 2, 1);
-STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, vlan_id, 4, 4);
-STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, inst_id, 8, 4);
-STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, intf_name, 12, 16);
-STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, path_cost, 28, 4);
-STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, priority, 32, 4);
+STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, vlan_id, 3, 4);
+STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, inst_id, 7, 4);
+STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, intf_name, 11, 16);
+STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, path_cost, 27, 4);
+STP_IPC_ASSERT_FIELD(STP_VLAN_MEM_CONFIG_MSG, priority, 31, 4);
 
 /* STP_MST_GLOBAL_CONFIG_MSG */
 STP_IPC_ASSERT_SIZE(STP_MST_GLOBAL_CONFIG_MSG, 41);
