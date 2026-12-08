@@ -81,6 +81,21 @@ void stptest_mstp_add_instance_range(uint16_t mst_id, uint16_t first_vlan, uint1
 unsigned int stptest_mstp_instance_vlan_count(uint16_t mst_id);
 void stptest_mstp_port_config(const char *ifname, int enabled);
 void stptest_mstp_inst_port_config(const char *ifname, uint16_t mst_id);
+/* Global config with this region name, sent the way stpmgrd fills the field. */
+void stptest_mstp_global_config_name(const char *name);
+/* The 32 octets of the region name the bridge sends. */
+void stptest_mstp_region_name_octets(uint8_t *out);
+/* STP_MST|GLOBAL row deleted. */
+void stptest_mstp_global_delete(void);
+/* The region name the bridge runs with. */
+const char *stptest_mstp_region_name(void);
+/* A link event for the port in MST mode. */
+void stptest_mstp_port_up(const char *ifname);
+void stptest_mstp_port_down(const char *ifname);
+/* How many error-level log lines containing `needle` the daemon has written
+ * since the last reset. */
+unsigned int stptest_error_log_count(const char *needle);
+void stptest_reset_error_log(void);
 /* Recomputes the MST configuration digest and copies its 16 bytes to `out`. */
 void stptest_mstp_config_digest(uint8_t *out);
 

@@ -1309,7 +1309,9 @@ static bool mstpmgr_config_name(UINT8 *name)
         return true;
     }
     memset(mstp_bridge->mstConfigId.name, 0, MSTP_NAME_LENGTH);
-    strncpy(mstp_bridge->mstConfigId.name, name, (MSTP_NAME_LENGTH - 1));
+    /* The name fills the field when it is 32 characters long; it is sent as
+     * 32 octets, not as a string. */
+    strncpy(mstp_bridge->mstConfigId.name, name, MSTP_NAME_LENGTH);
 
     mstpmgr_restart();
     return true;
@@ -2224,7 +2226,7 @@ void mstpmgr_process_intf_config_msg(void *msg)
             "do_dis:%d, cost:%d, pri:%d, edge:%d, count:%d",
             pmsg->intf_name, pmsg->opcode, pmsg->enabled, pmsg->root_guard, pmsg->bpdu_guard,
             pmsg->bpdu_guard_do_disable, pmsg->path_cost, pmsg->priority,
-            pmsg->edge, pmsg->count);
+            pmsg->edge_port, pmsg->count);
 
 
     port_id = stp_intf_get_port_id_by_name(pmsg->intf_name);
@@ -2299,7 +2301,7 @@ void mstpmgr_process_intf_config_msg(void *msg)
         {
             mstpmgr_add_control_port(port_id);
 
-            mstpmgr_config_port_admin_edge(port_id, pmsg->edge);
+            mstpmgr_config_port_admin_edge(port_id, pmsg->edge_port);
 
             mstpmgr_config_root_protect(port_id, pmsg->root_guard);
 
@@ -2500,8 +2502,8 @@ void mstpmgr_process_mstp_global_config_msg(void *msg)
     {
         if(pmsg->name[0] != '\0')
         {
-            STP_LOG_INFO("[CONFIG] name %s", pmsg->name);
-            if(strcmp(pmsg->name, "null") == 0)
+            STP_LOG_INFO("[CONFIG] name %.*s", MSTP_NAME_LENGTH, pmsg->name);
+            if(strncmp(pmsg->name, "null", MSTP_NAME_LENGTH) == 0)
             {
                 memset(pmsg->name, 0, MSTP_NAME_LENGTH);
             }
@@ -2533,8 +2535,8 @@ void mstpmgr_process_mstp_global_config_msg(void *msg)
         else
             mstpmgr_config_max_age(MSTP_DFLT_MAX_AGE);  
 
-        if(pmsg->max_hop)
-            mstpmgr_config_max_hops(pmsg->max_hop);
+        if(pmsg->max_hops)
+            mstpmgr_config_max_hops(pmsg->max_hops);
         else
             mstpmgr_config_max_hops(MSTP_DFLT_MAX_HOPS);
     }
@@ -2558,7 +2560,7 @@ void mstpmgr_process_mstp_global_config_msg(void *msg)
         if(!pmsg->max_age)
             mstpmgr_config_max_age(MSTP_DFLT_MAX_AGE);
 
-        if(!pmsg->max_hop)
+        if(!pmsg->max_hops)
             mstpmgr_config_max_hops(MSTP_DFLT_MAX_HOPS);
 
     }
@@ -2577,7 +2579,7 @@ void mstpmgr_process_inst_vlan_config_msg(void *msg)
     PORT_MASK *mem_port_mask;
     PORT_MASK  *cist_port_mask = portmask_local_init(&cist_mask);
     PORT_MASK  *msti_port_mask = portmask_local_init(&msti_mask);
-    MST_INST_CONFIG_MSG *mst_list;
+    STP_MST_INST_CONFIG_MSG *mst_list;
     MSTP_MSTID  mst_id;
     VLAN_ID   vlan_id = VLAN_ID_INVALID;
     UINT8 vlanmask_string[500] = {0,};
@@ -2602,7 +2604,7 @@ void mstpmgr_process_inst_vlan_config_msg(void *msg)
     /* stpmgrd sends one bare instance record per message (swss stpmgr.h
      * STP_MST_INST_CONFIG_MSG), with no mst_count header in front of it.
      * Reading one would shift every field by a byte. */
-    mst_list = (MST_INST_CONFIG_MSG *)msg;
+    mst_list = (STP_MST_INST_CONFIG_MSG *)msg;
     {
         mst_id = mst_list->mst_id;
 
