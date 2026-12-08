@@ -177,37 +177,52 @@ static bool stp_pkt_hex_verbose(void)
     return STP_DEBUG_VERBOSE;
 }
 
-/* 256 payload bytes, two hex digits each, a space after every fourth byte, plus NUL. */
+/* Cap the dump, and print 16 bytes per syslog line so an MST frame stays readable. */
 #define STP_PKT_DUMP_BYTES   256
-#define STP_PKT_DUMP_STRLEN  ((STP_PKT_DUMP_BYTES * 2) + (STP_PKT_DUMP_BYTES / 4) + 1)
+#define STP_PKT_DUMP_ROW     16
+/* "0000: " plus 16 bytes of "xx ". */
+#define STP_PKT_DUMP_ROWLEN  (6 + (STP_PKT_DUMP_ROW * 3) + 1)
 
 static void stp_pkt_dump(INTERFACE_NODE *intf_node, VLAN_ID vlan_id, char * pkt, uint16_t pkt_len, bool is_rx)
 {
-    char pkt_str[STP_PKT_DUMP_STRLEN];
-    size_t used = 0;
+    char row[STP_PKT_DUMP_ROWLEN];
     UINT32 pkt_count = is_rx ? STPD_GET_PKT_COUNT(intf_node->port_id, pkt_rx):STPD_GET_PKT_COUNT(intf_node->port_id, pkt_tx);
-    int i = 0;
-
-    pkt_str[0] = '\0';
+    uint16_t dump_len;
+    int off;
 
     STP_PKTLOG("%s - [port:%3u][vlan:%4u][len:%4u][cnt:%u]",(is_rx?"RX":"TX"),
             intf_node->port_id, vlan_id, pkt_len, pkt_count);
 
-    if (stp_pkt_hex_verbose())
-    {
-        for(i = 0; (i < pkt_len && i < STP_PKT_DUMP_BYTES); i++)
-        {
-            int wrote;
+    if (!stp_pkt_hex_verbose())
+        return;
 
-            if (0 == ((i+1)%4))
-                wrote = snprintf(pkt_str + used, sizeof(pkt_str) - used, "%02x ", pkt[i] & 0xff);
-            else
-                wrote = snprintf(pkt_str + used, sizeof(pkt_str) - used, "%02x", pkt[i] & 0xff);
-            if (wrote < 0 || (size_t)wrote >= sizeof(pkt_str) - used)
+    dump_len = pkt_len;
+    if (dump_len > STP_PKT_DUMP_BYTES)
+        dump_len = STP_PKT_DUMP_BYTES;
+
+    for (off = 0; off < dump_len; off += STP_PKT_DUMP_ROW)
+    {
+        size_t used = 0;
+        int col;
+        int row_len = dump_len - off;
+        int wrote;
+
+        if (row_len > STP_PKT_DUMP_ROW)
+            row_len = STP_PKT_DUMP_ROW;
+
+        wrote = snprintf(row, sizeof(row), "%04x: ", off);
+        if (wrote < 0 || (size_t)wrote >= sizeof(row))
+            break;
+        used = (size_t)wrote;
+
+        for (col = 0; col < row_len; col++)
+        {
+            wrote = snprintf(row + used, sizeof(row) - used, "%02x ", pkt[off + col] & 0xff);
+            if (wrote < 0 || (size_t)wrote >= sizeof(row) - used)
                 break;
             used += (size_t)wrote;
         }
-        STP_PKTLOG("%s",pkt_str);
+        STP_PKTLOG("%s", row);
     }
 }
 

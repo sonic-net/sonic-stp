@@ -610,6 +610,11 @@ void stpdbg_process_ctl_msg(void *msg)
             STP_DUMP("Stats cleared for VLAN %d %s\n", pmsg->vlan_id, pmsg->intf_name);
             break;
         }
+        case STP_CTL_CLEAR_MST:
+        {
+            STP_DUMP("clrstsmstid is supported in MSTP mode only\n");
+            break;
+        }
         default:
             STP_DUMP("invalid cmd: %d\n", pmsg->cmd_type);
             break;

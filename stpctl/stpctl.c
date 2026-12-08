@@ -34,6 +34,7 @@ CMD_LIST g_cmd_list[] = {
     "clrstsvlanintf", STP_CTL_CLEAR_VLAN_INTF,
     "mst",      STP_CTL_DUMP_MST,
     "mstport",  STP_CTL_DUMP_MST_PORT,
+    "clrstsmstid", STP_CTL_CLEAR_MST,
 };
 
 void print_cmds()
@@ -403,6 +404,27 @@ int send_command(int argc, char **argv)
                 return -1;
             }
             msg.mst_id = atoi(argv[2]);
+            break;
+        }
+
+        case STP_CTL_CLEAR_MST:
+        {
+            char *end = NULL;
+            long mst_id;
+
+            if (!(argc == 3))
+            {
+                stpout("invalid number of args\n");
+                return -1;
+            }
+
+            mst_id = strtol(argv[2], &end, 10);
+            if (end == argv[2] || *end != '\0' || mst_id < 0 || mst_id > 4094)
+            {
+                stpout("invalid mst id\n");
+                return -1;
+            }
+            msg.mst_id = (int)mst_id;
             break;
         }
 
