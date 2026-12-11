@@ -1,0 +1,262 @@
+"""SONiC Spanning Tree Protocol daemon (stpd), stpctl CLI, and installation payload."""
+
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("@rules_python//python:py_test.bzl", "py_test")
+load("@sonic_build_infra//oci:runtime_packages.bzl", "runtime_packages")
+load("@sonic_build_infra//tar:sonic_deploy_tar.bzl", "sonic_deploy_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "MODULE.bazel",
+    "debian/changelog",
+    "debian/compat",
+    "debian/control",
+    "include/stp_ipc.h",
+])
+
+cc_library(
+    name = "stp_headers",
+    hdrs = glob([
+        "include/*.h",
+        "lib/*.h",
+    ]),
+    includes = [
+        "include",
+        "lib",
+    ],
+)
+
+cc_library(
+    name = "commonstp",
+    srcs = [
+        "lib/applog.c",
+        "lib/avl.c",
+        "lib/bitmap.c",
+        "lib/vlan_util.c",
+    ],
+    copts = [
+        "-D_GNU_SOURCE",
+        "-g",
+        "-DNDEBUG",
+    ],
+    deps = [":stp_headers"],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@sonic_build_infra//platforms:trixie",
+    ],
+)
+
+cc_library(
+    name = "stp",
+    srcs = [
+        "mstp/mstp.c",
+        "mstp/mstp_data.c",
+        "mstp/mstp_debug.c",
+        "mstp/mstp_lib.c",
+        "mstp/mstp_mgr.c",
+        "mstp/mstp_pim.c",
+        "mstp/mstp_ppm.c",
+        "mstp/mstp_prs.c",
+        "mstp/mstp_prt.c",
+        "mstp/mstp_prx.c",
+        "mstp/mstp_pst.c",
+        "mstp/mstp_ptx.c",
+        "mstp/mstp_tcm.c",
+        "mstp/mstp_util.c",
+        "stp/stp.c",
+        "stp/stp_data.c",
+        "stp/stp_debug.c",
+        "stp/stp_intf.c",
+        "stp/stp_main.c",
+        "stp/stp_mgr.c",
+        "stp/stp_netlink.c",
+        "stp/stp_pkt.c",
+        "stp/stp_timer.c",
+        "stp/stp_util.c",
+    ],
+    copts = [
+        "-w",
+        "-Werror",
+        "-Wno-error=address-of-packed-member",
+        "-g",
+        "-DNDEBUG",
+    ],
+    deps = [
+        ":commonstp",
+        ":stp_headers",
+        "@lldpd_deps//libevent-dev:libevent_cc",
+        "@lldpd_deps//libssl-dev:libcrypto_cc",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@sonic_build_infra//platforms:trixie",
+    ],
+)
+
+cc_binary(
+    name = "stpd",
+    srcs = [
+        "stpd_main.cpp",
+        "stpsync/stp_sync.cpp",
+        "stpsync/stp_sync.h",
+    ],
+    copts = [
+        "-std=c++11",
+        "-Wall",
+        "-Wno-extra",
+        "-Wno-unused-parameter",
+        "-Wno-write-strings",
+        "-Werror",
+        "-g",
+        "-DNDEBUG",
+    ],
+    includes = ["stpsync"],
+    deps = [
+        ":commonstp",
+        ":stp",
+        ":stp_headers",
+        "@lldpd_deps//libevent-dev:libevent_cc",
+        "@lldpd_deps//libssl-dev:libcrypto_cc",
+        "@sonic_swss_common//:libswsscommon_shared",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@sonic_build_infra//platforms:trixie",
+    ],
+)
+
+cc_binary(
+    name = "stpctl",
+    srcs = [
+        "stpctl/stpctl.c",
+        "stpctl/stpctl.h",
+    ],
+    copts = [
+        "-g",
+        "-DNDEBUG",
+    ],
+    includes = ["stpctl"],
+    deps = [":stp_headers"],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@sonic_build_infra//platforms:trixie",
+    ],
+)
+
+sonic_deploy_tar(
+    name = "runtime",
+    binaries = {
+        "./usr/bin/stpd uid=0 gid=0 mode=0755 time=0 type=file": ":stpd",
+        "./usr/bin/stpctl uid=0 gid=0 mode=0755 time=0 type=file": ":stpctl",
+    },
+    force_debug_build = True,
+    srcs = ["include/stp_ipc.h"],
+    mtree = [
+        "./usr/include/stp_ipc.h uid=0 gid=0 mode=0644 time=0 type=file content=$(location include/stp_ipc.h)",
+    ],
+)
+
+runtime_packages(
+    name = "runtime_packages.json",
+    changelog = "debian/changelog",
+    control = "debian/control",
+    debian_files = {"compat": "debian/compat"},
+    dependencies = ["@sonic_swss_common//:runtime_packages.json"],
+    module_name = "sonic-stp",
+    packages = {"stp": ":runtime"},
+    required_paths = {
+        "stp": [
+            "usr/bin/stpd",
+            "usr/bin/stpctl",
+            "usr/include/stp_ipc.h",
+        ],
+    },
+    apt_packages = {
+        "@lldpd_deps//libevent-2.1-7t64:data": "@lldpd_deps//libevent-2.1-7t64:control",
+        "@lldpd_deps//libssl3t64:data": "@lldpd_deps//libssl3t64:control",
+    },
+)
+
+cc_library(
+    name = "stp_test_c_support",
+    testonly = True,
+    srcs = [
+        "tests/fake_kernel.c",
+        "tests/stpd_driver.c",
+    ],
+    hdrs = ["tests/stpd_driver.h"],
+    copts = [
+        "-Wall",
+        "-Wno-error=address-of-packed-member",
+    ],
+    includes = ["tests"],
+    deps = [
+        ":commonstp",
+        ":stp",
+        ":stp_headers",
+        "@lldpd_deps//libevent-dev:libevent_cc",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@sonic_build_infra//platforms:trixie",
+    ],
+)
+
+cc_test(
+    name = "stp_tests",
+    srcs = [
+        "tests/fake_appdb.cpp",
+        "tests/fake_appdb.h",
+        "tests/test_bpdu_rx.cpp",
+        "tests/test_bpdu_tagging.cpp",
+        "tests/test_bridge_disable.cpp",
+        "tests/test_kernel_vlan.cpp",
+        "tests/test_path_cost.cpp",
+    ],
+    copts = [
+        "-std=c++17",
+        "-Wall",
+    ],
+    includes = ["tests"],
+    linkopts = [
+        "-Wl,--wrap=system",
+        "-Wl,--wrap=stp_pkt_sock_create",
+        "-lpthread",
+    ],
+    deps = [
+        ":commonstp",
+        ":stp",
+        ":stp_headers",
+        ":stp_test_c_support",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
+        "@lldpd_deps//libevent-dev:libevent_cc",
+        "@lldpd_deps//libssl-dev:libcrypto_cc",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@sonic_build_infra//platforms:trixie",
+    ],
+)
+
+py_test(
+    name = "install_test",
+    srcs = ["install_test.py"],
+    args = [
+        "$(location :runtime)",
+        "$(location :runtime.debug_symbols)",
+        "$(location include/stp_ipc.h)",
+        "$(location @sonic_build_infra//toolchains/binutils:readelf)",
+        "$(location @sonic_build_infra//toolchains/binutils:objcopy)",
+    ],
+    data = [
+        ":runtime",
+        ":runtime.debug_symbols",
+        "include/stp_ipc.h",
+        "@sonic_build_infra//toolchains/binutils:objcopy",
+        "@sonic_build_infra//toolchains/binutils:readelf",
+    ],
+)
