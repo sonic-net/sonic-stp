@@ -26,6 +26,7 @@ extern uint16_t g_stp_bmp_po_offset;
 extern MAC_ADDRESS bridge_group_address;
 extern MAC_ADDRESS pvst_bridge_group_address;
 extern MAC_ADDRESS g_stp_base_mac_addr;
+extern UINT8 g_stp_base_mac[L2_ETH_ADD_LEN];
 
 /* stp.c */
 extern void transmit_config(STP_CLASS *stp_class, PORT_ID port_number);

@@ -14,7 +14,8 @@ typedef enum L2_PROTO_MODE
 {
     L2_NONE,
     L2_PVSTP,
-    L2_MSTP
+    L2_MSTP,
+    L2_RSTP
 } L2_PROTO_MODE;
 
 typedef enum LINK_TYPE{
@@ -91,6 +92,10 @@ typedef struct STP_BRIDGE_CONFIG_MSG
     uint8_t stp_mode;
     int rootguard_timeout;
     uint8_t base_mac_addr[6];
+    int priority;
+    uint8_t forward_delay;
+    uint8_t hello_time;
+    uint8_t max_age;
 } __attribute__((packed)) STP_BRIDGE_CONFIG_MSG;
 
 typedef struct PORT_ATTR

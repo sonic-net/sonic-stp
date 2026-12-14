@@ -38,6 +38,8 @@ StpSync::StpSync(DBConnector *db, DBConnector *cfgDb) :
     m_stpPortStateTable(db, APP_STP_PORT_STATE_TABLE_NAME),
     m_stpMstTable(db, APP_STP_MST_INST_TABLE_NAME),
     m_stpMstPortTable(db, APP_STP_MST_PORT_TABLE_NAME),
+    m_stpRstpInstTable(db, APP_STP_RSTP_INST_TABLE_NAME),
+    m_stpRstpPortTable(db, APP_STP_RSTP_PORT_TABLE_NAME),
     m_stpFastAgeFlushTable(db, APP_STP_FASTAGEING_FLUSH_TABLE_NAME),
     m_stpInstancePortFlushTable(db, APP_STP_INST_PORT_FLUSH_TABLE_NAME),
     m_appPortTable(db, APP_PORT_TABLE_NAME),
@@ -151,6 +153,26 @@ extern "C" {
     void stpsync_del_mst_port_info(char *if_name, uint16_t mst_id)
     {
         stpsync.delStpMstInterfaceInfo(if_name, mst_id);
+    }
+
+    void stpsync_update_rstp_info(STP_RSTP_INST_TABLE *stp_rstp)
+    {
+        stpsync.updateStpRstpInfo(stp_rstp);
+    }
+
+    void stpsync_del_rstp_info(void)
+    {
+        stpsync.delStpRstpInfo();
+    }
+
+    void stpsync_update_rstp_port_info(STP_RSTP_PORT_TABLE *stp_rstp_port)
+    {
+        stpsync.updateStpRstpInterfaceInfo(stp_rstp_port);
+    }
+
+    void stpsync_del_rstp_port_info(char *if_name)
+    {
+        stpsync.delStpRstpInterfaceInfo(if_name);
     }
 
     void stpsync_update_boundary_port(char * ifName, bool enabled, char *proto)
@@ -412,6 +434,12 @@ void StpSync::delStpVlanInterfaceInfo(char * if_name, uint16_t vlan_id)
 
 void StpSync::updateStpPortState(char * if_name, uint16_t instance, uint8_t state)
 {
+    if (!if_name)
+    {
+        SWSS_LOG_ERROR("updateStpPortState: null if_name");
+        return;
+    }
+
     std::string ifName(if_name);
     std::vector<FieldValueTuple> fvVector;
     std::string key;
@@ -543,11 +571,19 @@ void StpSync::clearAllStpAppDbTables(void)
     // No consumer drains these, so unswept rows outlive the stpd run that wrote them.
     m_stpMstTable.clear();
     m_stpMstPortTable.clear();
+    m_stpRstpInstTable.clear();
+    m_stpRstpPortTable.clear();
     m_stpFastAgeFlushTable.clear();
     SWSS_LOG_NOTICE("STP clear all APP DB STP tables");
 }
 void StpSync::flushStpInstancePort(char *if_name, uint16_t instance)
 {
+    if (!if_name)
+    {
+        SWSS_LOG_ERROR("flushStpInstancePort: null if_name");
+        return;
+    }
+
     std::string ifName(if_name);
     std::vector<FieldValueTuple> fvVector;
     string key;
@@ -661,6 +697,12 @@ void StpSync::delStpMstInfo(uint16_t mst_id)
 }
 void StpSync::updateStpMstInterfaceInfo(STP_MST_PORT_TABLE * stp_mst_intf)
 {
+    if (!stp_mst_intf || stp_mst_intf->if_name[0] == '\0')
+    {
+        SWSS_LOG_ERROR("updateStpMstInterfaceInfo: invalid interface");
+        return;
+    }
+
     std::string ifName(stp_mst_intf->if_name);
     std::vector<FieldValueTuple> fvVector;
     string mst_id, key;
@@ -746,9 +788,10 @@ void StpSync::updateStpMstInterfaceInfo(STP_MST_PORT_TABLE * stp_mst_intf)
         log = false;
     }
 
-    if(stp_mst_intf->port_role != 0xFF)
+    if (stp_mst_intf->port_role != 0xFF &&
+        stp_mst_intf->port_role <= STP_SYNC_PORT_ROLE_DISABLED)
     {
-        FieldValueTuple role("role",mstp_role_string[stp_mst_intf->port_role]);
+        FieldValueTuple role("role", (char *)mstp_role_string[stp_mst_intf->port_role]);
         fvVector.push_back(role);
     }
     if(stp_mst_intf->rem_time != 0xFF)
@@ -779,17 +822,211 @@ void StpSync::delStpMstInterfaceInfo(char *if_name, uint16_t mst_id)
 
     SWSS_LOG_INFO("Delete STP_MST_PORT_TABLE for %s intf %s", mstid.c_str(), ifName.c_str());
 }
+
+void StpSync::updateStpRstpInfo(STP_RSTP_INST_TABLE *stp_rstp)
+{
+    std::vector<FieldValueTuple> fvVector;
+
+    /* Always publish vlan@ so a last-port disable can clear the mapped list. */
+    FieldValueTuple vlan("vlan@", stp_rstp->vlan_mask);
+    fvVector.push_back(vlan);
+
+    if (stp_rstp->bridge_id[0] != '\0')
+    {
+        FieldValueTuple br("bridge_address", stp_rstp->bridge_id);
+        fvVector.push_back(br);
+    }
+
+    if (stp_rstp->root_bridge_id[0] != '\0')
+    {
+        FieldValueTuple rb("root_address", stp_rstp->root_bridge_id);
+        fvVector.push_back(rb);
+    }
+
+    if (stp_rstp->root_path_cost != 0xFFFFFFFF)
+    {
+        FieldValueTuple rpc("root_path_cost", to_string(stp_rstp->root_path_cost));
+        fvVector.push_back(rpc);
+    }
+
+    if (stp_rstp->root_hello_time)
+    {
+        FieldValueTuple hello("root_hello_time", to_string(stp_rstp->root_hello_time));
+        fvVector.push_back(hello);
+    }
+    if (stp_rstp->root_forward_delay)
+    {
+        FieldValueTuple fwd_delay("root_forward_delay", to_string(stp_rstp->root_forward_delay));
+        fvVector.push_back(fwd_delay);
+    }
+    if (stp_rstp->root_max_age)
+    {
+        FieldValueTuple max_age("root_max_age", to_string(stp_rstp->root_max_age));
+        fvVector.push_back(max_age);
+    }
+
+    if (stp_rstp->tx_hold_count)
+    {
+        FieldValueTuple ht("hold_time", to_string(stp_rstp->tx_hold_count));
+        fvVector.push_back(ht);
+    }
+
+    if (stp_rstp->root_port[0] != '\0')
+    {
+        FieldValueTuple rp("root_port", stp_rstp->root_port);
+        fvVector.push_back(rp);
+    }
+
+    if (stp_rstp->bridge_priority != 0xFFFF)
+    {
+        FieldValueTuple bp("bridge_priority", to_string(stp_rstp->bridge_priority));
+        fvVector.push_back(bp);
+    }
+
+    m_stpRstpInstTable.set("0", fvVector);
+
+    SWSS_LOG_INFO("Update STP_RSTP_INST_TABLE");
+}
+
+void StpSync::delStpRstpInfo(void)
+{
+    m_stpRstpInstTable.del("0");
+    SWSS_LOG_INFO("Delete STP_RSTP_INST_TABLE");
+}
+
+void StpSync::updateStpRstpInterfaceInfo(STP_RSTP_PORT_TABLE *stp_rstp_port)
+{
+    if (!stp_rstp_port || stp_rstp_port->if_name[0] == '\0')
+    {
+        SWSS_LOG_ERROR("updateStpRstpInterfaceInfo: invalid interface");
+        return;
+    }
+
+    std::string ifName(stp_rstp_port->if_name);
+    std::vector<FieldValueTuple> fvVector;
+    uint8_t log = true;
+
+    if (stp_rstp_port->port_id != 0xFFFF)
+    {
+        FieldValueTuple pi("port_number", to_string(stp_rstp_port->port_id));
+        fvVector.push_back(pi);
+    }
+
+    if (stp_rstp_port->port_priority != 0xFF)
+    {
+        FieldValueTuple pp("priority", to_string(stp_rstp_port->port_priority));
+        fvVector.push_back(pp);
+    }
+
+    if (stp_rstp_port->path_cost != 0xFFFFFFFF)
+    {
+        FieldValueTuple pcost("path_cost", to_string(stp_rstp_port->path_cost));
+        fvVector.push_back(pcost);
+    }
+
+    if (stp_rstp_port->port_state[0] != '\0')
+    {
+        FieldValueTuple ps("port_state", stp_rstp_port->port_state);
+        fvVector.push_back(ps);
+    }
+
+    if (stp_rstp_port->designated_cost != 0xFFFFFFFF)
+    {
+        FieldValueTuple exp("desig_cost", to_string(stp_rstp_port->designated_cost));
+        fvVector.push_back(exp);
+    }
+
+    if (stp_rstp_port->designated_root[0] != '\0')
+    {
+        FieldValueTuple dr("desig_root", stp_rstp_port->designated_root);
+        fvVector.push_back(dr);
+    }
+
+    if (stp_rstp_port->designated_bridge[0] != '\0')
+    {
+        FieldValueTuple db("desig_bridge", stp_rstp_port->designated_bridge);
+        fvVector.push_back(db);
+    }
+
+    if (stp_rstp_port->designated_port != 0xFFFF)
+    {
+        FieldValueTuple dp("desig_port", to_string(stp_rstp_port->designated_port));
+        fvVector.push_back(dp);
+    }
+
+    if (stp_rstp_port->forward_transitions != 0)
+    {
+        FieldValueTuple ft("fwd_transitions", to_string(stp_rstp_port->forward_transitions));
+        fvVector.push_back(ft);
+    }
+
+    if ((stp_rstp_port->tx_bpdu != 0) || stp_rstp_port->clear_stats)
+    {
+        FieldValueTuple tcb("bpdu_sent", to_string(stp_rstp_port->tx_bpdu));
+        fvVector.push_back(tcb);
+        log = false;
+    }
+
+    if ((stp_rstp_port->rx_bpdu != 0) || stp_rstp_port->clear_stats)
+    {
+        FieldValueTuple rcb("bpdu_received", to_string(stp_rstp_port->rx_bpdu));
+        fvVector.push_back(rcb);
+        log = false;
+    }
+
+    if (stp_rstp_port->port_role != 0xFF &&
+        stp_rstp_port->port_role <= STP_SYNC_PORT_ROLE_DISABLED)
+    {
+        FieldValueTuple role("role", (char *)mstp_role_string[stp_rstp_port->port_role]);
+        fvVector.push_back(role);
+    }
+    if (stp_rstp_port->rem_time != 0xFF)
+    {
+        FieldValueTuple rem("rem_time", to_string(stp_rstp_port->rem_time));
+        fvVector.push_back(rem);
+        log = false;
+    }
+
+    m_stpRstpPortTable.set(ifName, fvVector);
+
+    if (log)
+        SWSS_LOG_INFO("Update STP_RSTP_PORT_TABLE for intf %s", ifName.c_str());
+}
+
+void StpSync::delStpRstpInterfaceInfo(char *if_name)
+{
+    if (!if_name)
+    {
+        SWSS_LOG_ERROR("delStpRstpInterfaceInfo: null if_name");
+        return;
+    }
+
+    std::string ifName(if_name);
+
+    m_stpRstpPortTable.del(ifName);
+
+    SWSS_LOG_INFO("Delete STP_RSTP_PORT_TABLE for intf %s", ifName.c_str());
+}
+
 void StpSync::updateBoundaryPort(char *if_name, bool enabled, char *proto)
 {
     std::vector<FieldValueTuple> fvVector;
+
+    if (!if_name)
+    {
+        SWSS_LOG_ERROR("updateBoundaryPort: null if_name");
+        return;
+    }
+
     std::string ifName(if_name);
     std::string key = ifName;
+    const char *proto_str = (proto != nullptr) ? proto : "";
 
     if(enabled)
     {
         FieldValueTuple boundary("mst_boundary", "yes");
         fvVector.push_back(boundary);
-        FieldValueTuple bproto("mst_boundary_proto", proto);
+        FieldValueTuple bproto("mst_boundary_proto", proto_str);
         fvVector.push_back(bproto);
     }
     else

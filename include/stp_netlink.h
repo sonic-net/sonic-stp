@@ -34,7 +34,9 @@
 #include <event2/event.h>
 #include <linux/if_arp.h>
 
+#ifndef __RSTP_INC_H__
 #include "stp_inc.h"
+#endif
 
 // Kernel always allocates 2 times the socket buffer size requested by the process
 // Kernel will allocate only upto the max value defined in sysctl net.core.rmem_max 
