@@ -50,6 +50,10 @@ namespace swss {
             void delStpMstInfo(uint16_t mst_id);
             void updateStpMstInterfaceInfo(STP_MST_PORT_TABLE * stp_mst_intf);
             void delStpMstInterfaceInfo(char * if_name, uint16_t mst_id);
+            void updateStpRstpInfo(STP_RSTP_INST_TABLE *stp_rstp);
+            void delStpRstpInfo(void);
+            void updateStpRstpInterfaceInfo(STP_RSTP_PORT_TABLE *stp_rstp_port);
+            void delStpRstpInterfaceInfo(char *if_name);
             void updateBoundaryPort(char *if_name, bool enabled, char *proto);
 
         protected:
@@ -61,6 +65,8 @@ namespace swss {
             ProducerStateTable m_stpPortStateTable; 
             ProducerStateTable m_stpMstTable;
             ProducerStateTable m_stpMstPortTable;
+            ProducerStateTable m_stpRstpInstTable;
+            ProducerStateTable m_stpRstpPortTable;
             ProducerStateTable m_stpFastAgeFlushTable;
             ProducerStateTable m_stpInstancePortFlushTable; 
             Table m_appPortTable;

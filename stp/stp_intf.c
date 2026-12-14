@@ -388,6 +388,10 @@ void stp_intf_del_po_member(uint32_t po_kif_index, uint32_t member_port)
             mstpdata_update_vlanport_db_on_po_delete(node->port_id);
             mstpmgr_delete_control_port(node->port_id, true);
         }
+        else if (STP_IS_PROTOCOL_ENABLED(L2_RSTP))
+        {
+            rstpmgr_delete_control_port(node->port_id);
+        }
 
         stp_intf_release_po_id(node->port_id);
         stp_intf_del_from_intf_db(node);
@@ -528,6 +532,8 @@ void stp_intf_netlink_cb(netlink_db_t *if_db, uint8_t is_add, bool init_in_prog)
                     stpmgr_port_event(node->port_id, if_db->oper_state);
                 else if(STP_IS_PROTOCOL_ENABLED(L2_MSTP))
                     mstpmgr_port_event(node->port_id, if_db->oper_state);
+                else if(STP_IS_PROTOCOL_ENABLED(L2_RSTP))
+                    rstpmgr_port_event(node->port_id, if_db->oper_state);
             }
         }
     }

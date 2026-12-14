@@ -84,4 +84,8 @@ void stptimer_100ms_tick(evutil_socket_t fd, short what, void *arg)
     {
         mstputil_timer_tick();
     }
+    else if (STP_IS_PROTOCOL_ENABLED(L2_RSTP))
+    {
+        rstpmgr_timer_tick();
+    }
 }
