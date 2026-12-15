@@ -516,14 +516,17 @@ void mstpdata_update_port_mask_for_vlan(VLAN_ID vlan_id, PORT_MASK *port_mask, U
 /*****************************************************************************/
 /* mstpdata_update_port_vlan: Update vlan to the PORT DB                     */
 /*****************************************************************************/
-void mstpdata_update_port_vlan(PORT_ID port_id, VLAN_ID vlan_id, UINT8 add)
+bool mstpdata_update_port_vlan(PORT_ID port_id, VLAN_ID vlan_id, UINT8 add)
 {
-    int ret = 0;
-
-    if(!g_mstp_port_vlan_db[port_id]->vlan_mask)
+    /* Slot can be NULL when the port is outside the DB built at mstpmgr_init
+     * (g_max_stp_port) or the DB was never allocated. Do not deref it. */
+    if (g_mstp_port_vlan_db == NULL || port_id >= g_max_stp_port ||
+        g_mstp_port_vlan_db[port_id] == NULL ||
+        g_mstp_port_vlan_db[port_id]->vlan_mask == NULL ||
+        vlan_id >= MAX_VLAN_ID)
     {
-        STP_LOG_ERR("[Port %d] vlan mask null", port_id);
-        return;
+        STP_LOG_ERR("[Port %u] vlan db missing, vlan %u", port_id, vlan_id);
+        return false;
     }
 
     if(add)
@@ -538,6 +541,7 @@ void mstpdata_update_port_vlan(PORT_ID port_id, VLAN_ID vlan_id, UINT8 add)
             g_mstp_port_vlan_db[port_id]->untag_vlan = VLAN_ID_INVALID;
 
     }
+    return true;
 }
 
 /*****************************************************************************/
@@ -561,6 +565,9 @@ PORT_MASK* mstpdata_get_port_mask_for_vlan(VLAN_ID vlan_id)
 /*****************************************************************************/
 BITMAP_T* mstpdata_get_vlan_mask_for_port(PORT_ID port_id)
 {
+    if (g_mstp_port_vlan_db == NULL || port_id >= g_max_stp_port)
+        return NULL;
+
     if(!g_mstp_port_vlan_db[port_id])
         return NULL;
 
@@ -577,9 +584,10 @@ BITMAP_T* mstpdata_get_vlan_mask_for_port(PORT_ID port_id)
 /*****************************************************************************/
 void mstpdata_update_untag_vlan_for_port(PORT_ID port_id, VLAN_ID vlan_id)
 {
-    if(!g_mstp_port_vlan_db[port_id])
+    if (g_mstp_port_vlan_db == NULL || port_id >= g_max_stp_port ||
+        !g_mstp_port_vlan_db[port_id])
     {
-        STP_LOG_ERR("[%d] Port DB doesnt exist", port_id);
+        STP_LOG_ERR("[%u] Port DB doesnt exist", port_id);
         return;
     }
     g_mstp_port_vlan_db[port_id]->untag_vlan = vlan_id;
@@ -590,7 +598,8 @@ void mstpdata_update_untag_vlan_for_port(PORT_ID port_id, VLAN_ID vlan_id)
 /*****************************************************************************/
 VLAN_ID mstpdata_get_untag_vlan_for_port(PORT_ID port_id)
 {
-    if(!g_mstp_port_vlan_db[port_id])
+    if (g_mstp_port_vlan_db == NULL || port_id >= g_max_stp_port ||
+        !g_mstp_port_vlan_db[port_id])
         return VLAN_ID_INVALID;
 
     return(g_mstp_port_vlan_db[port_id]->untag_vlan);
