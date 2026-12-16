@@ -82,7 +82,7 @@ cc_library(
         "-Werror",
         "-Wno-error=address-of-packed-member",
         "-g",
-        "-DNDEBUG",
+        "-UNDEBUG",
     ],
     deps = [
         ":commonstp",
