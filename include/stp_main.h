@@ -19,7 +19,9 @@
 #include "applog.h"
 #include "stp_ipc.h"
 #include "avl.h"
+#ifndef __RSTP_INC_H__
 #include "stp_inc.h"
+#endif
 
 #define STP_LOG_CRITICAL    APP_LOG_CRITICAL
 #define STP_LOG_DEBUG       APP_LOG_DEBUG

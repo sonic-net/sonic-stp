@@ -45,4 +45,7 @@
 #include "mstp.h"
 #include "mstp_externs.h"
 
+#include "rstp.h"
+#include "rstp_externs.h"
+
 #endif //__STP_INC_H__

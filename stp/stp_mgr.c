@@ -19,6 +19,7 @@
 #include "stp_main.h"
 
 MAC_ADDRESS g_stp_base_mac_addr;
+UINT8 g_stp_base_mac[L2_ETH_ADD_LEN];
 
 char msgtype_str[][64] = {
     "STP_INVALID_MSG",
@@ -1116,7 +1117,7 @@ bool stpmgr_protect_process(PORT_ID rx_port, uint16_t vlan_id)
         set_mask_bit(stp_global.protect_disabled_mask, rx_port);
 
 		// log message
-        if (STP_IS_PROTOCOL_ENABLED(L2_MSTP))
+        if (STP_IS_PROTOCOL_ENABLED(L2_MSTP) || STP_IS_PROTOCOL_ENABLED(L2_RSTP))
         {
             STP_SYSLOG("STP: BPDU received, interface %s disabled due to BPDU guard trigger", stp_intf_get_port_name(rx_port));
         }
@@ -1131,9 +1132,10 @@ bool stpmgr_protect_process(PORT_ID rx_port, uint16_t vlan_id)
     else
     {
         if(stpmgr_is_bpdu_rcvd_on_bpdu_guard_enabled_port(vlan_id, rx_port) ||
-                mstpmgr_is_bpdu_rcvd_on_bpdu_guard_enabled_port(rx_port))
+                mstpmgr_is_bpdu_rcvd_on_bpdu_guard_enabled_port(rx_port) ||
+                rstpmgr_is_bpdu_rcvd_on_bpdu_guard_enabled_port(rx_port))
         {
-            if (STP_IS_PROTOCOL_ENABLED(L2_MSTP))
+            if (STP_IS_PROTOCOL_ENABLED(L2_MSTP) || STP_IS_PROTOCOL_ENABLED(L2_RSTP))
                 STP_SYSLOG("STP: Warning - BPDU received on BPDU guard enabled interface %s", stp_intf_get_port_name(rx_port));
             else
                 STP_SYSLOG("STP: Warning - BPDU(VLAN %u) received on BPDU guard enabled interface %s", vlan_id, stp_intf_get_port_name(rx_port));
@@ -1158,20 +1160,16 @@ static bool stpmgr_config_fastspan(PORT_ID port_id, bool enable)
 
 	if (enable)
 	{
-		if(is_member(g_fastspan_config_mask, port_id)){
-            stpsync_update_port_fast(stp_intf_get_port_name(port_id), true);
+		if(is_member(g_fastspan_config_mask, port_id))
 		    return ret;
-        }
         set_mask_bit(g_fastspan_config_mask, port_id);
         set_mask_bit(g_fastspan_mask, port_id);
         stpsync_update_port_fast(stp_intf_get_port_name(port_id), true);
 	}
 	else
 	{
-		if(!is_member(g_fastspan_config_mask, port_id)){
-            stpsync_update_port_fast(stp_intf_get_port_name(port_id), false);
+		if(!is_member(g_fastspan_config_mask, port_id))
 		    return ret;
-        }
         clear_mask_bit(g_fastspan_config_mask, port_id);
         clear_mask_bit(g_fastspan_mask, port_id);
         stpsync_update_port_fast(stp_intf_get_port_name(port_id), false);
@@ -1239,6 +1237,8 @@ bool stpmgr_config_protect(PORT_ID port_id, bool enable, bool do_disable)
             stpmgr_reset_bpdu_guard_active(port_id);
         else if (STP_IS_PROTOCOL_ENABLED(L2_MSTP))
             mstpmgr_reset_bpdu_guard_active(port_id);
+        else if (STP_IS_PROTOCOL_ENABLED(L2_RSTP))
+            rstpmgr_reset_bpdu_guard_active(port_id);
 	}
 
 	return ret;
@@ -1770,6 +1770,13 @@ static void stpmgr_process_intf_config_msg(void *msg)
     port_id = stp_intf_get_port_id_by_name(pmsg->intf_name);
     if(port_id == BAD_PORT_ID)
     {
+        /* Last-member cleanup already released the PO ID. Preconfig on DEL
+         * would allocate another that netlink delete never frees. */
+        if(pmsg->opcode == STP_DEL_COMMAND)
+        {
+            stpsync_del_stp_port(pmsg->intf_name);
+            return;
+        }
         if(!STP_IS_PO_PORT(pmsg->intf_name))
             return;
         
@@ -1946,6 +1953,11 @@ static void stpmgr_process_ipc_msg(STP_IPC_MSG *msg, int len, struct sockaddr_un
                 STP_LOG_ERR("MSTP global structures initialization failed\n");
                 return;
             }
+            if (!rstpmgr_init())
+            {
+                STP_LOG_ERR("RSTP global structures initialization failed\n");
+                return;
+            }
             break;
         }
         case STP_BRIDGE_CONFIG:
@@ -1957,7 +1969,12 @@ static void stpmgr_process_ipc_msg(STP_IPC_MSG *msg, int len, struct sockaddr_un
             else if(msg->proto_mode == L2_MSTP)
             {
                 mstpmgr_process_bridge_config_msg(msg->data);
-            } else
+            }
+            else if(msg->proto_mode == L2_RSTP)
+            {
+                rstpmgr_process_bridge_config_msg(msg->data);
+            }
+            else
             {
                 STP_LOG_ERR("Invalid proto_mode %d", msg->proto_mode);
             }
@@ -1994,7 +2011,12 @@ static void stpmgr_process_ipc_msg(STP_IPC_MSG *msg, int len, struct sockaddr_un
             else if(msg->proto_mode == L2_MSTP)
             {
                 mstpmgr_process_intf_config_msg(msg->data);
-            } else
+            }
+            else if(msg->proto_mode == L2_RSTP)
+            {
+                rstpmgr_process_port_config_msg(msg->data);
+            }
+            else
             {
                 STP_LOG_ERR("Invalid proto_mode %d", msg->proto_mode);
             }
@@ -2005,7 +2027,12 @@ static void stpmgr_process_ipc_msg(STP_IPC_MSG *msg, int len, struct sockaddr_un
             if(msg->proto_mode == L2_PVSTP)
             {
                 stpmgr_process_vlan_mem_config_msg(msg->data);
-            } else
+            }
+            else if(msg->proto_mode == L2_RSTP)
+            {
+                rstpmgr_process_vlan_mem_config_msg(msg->data);
+            }
+            else
             {
                 STP_LOG_ERR("Invalid proto_mode %d", msg->proto_mode);
             }
@@ -2021,7 +2048,12 @@ static void stpmgr_process_ipc_msg(STP_IPC_MSG *msg, int len, struct sockaddr_un
             else if (STP_IS_PROTOCOL_ENABLED(L2_MSTP))
             {
                 mstpdbg_process_ctl_msg(msg->data);
-            } else
+            }
+            else if (STP_IS_PROTOCOL_ENABLED(L2_RSTP))
+            {
+                rstpdbg_process_ctl_msg(msg->data);
+            }
+            else
             {
                 STP_LOG_ERR("Invalid proto_mode %d", msg->proto_mode);
             }
