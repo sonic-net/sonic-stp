@@ -17,6 +17,16 @@ pr:
     - master
     - 202???
 
+variables:
+  # sonic-buildimage publishes sonic-slave images as <branch>-<arch>.
+  - name: BUILD_BRANCH
+    ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+      value: $(System.PullRequest.TargetBranch)
+    ${{ elseif or(eq(variables['Build.SourceBranch'], 'refs/heads/master'), startsWith(variables['Build.SourceBranch'], 'refs/heads/202')) }}:
+      value: $(Build.SourceBranchName)
+    ${{ else }}:
+      value: master
+
 stages:
 - stage: Build
 
@@ -36,7 +46,7 @@ stages:
       arch: armhf
       timeout: 180
       pool: sonicso1ES-armhf
-      sonic_slave: sonic-slave-bookworm-armhf
+      sonic_slave: sonic-slave-bookworm
       swss_common_artifact_name: sonic-swss-common-bookworm.armhf
       artifact_name: sonic-stp.armhf
 
@@ -45,6 +55,6 @@ stages:
       arch: arm64
       timeout: 180
       pool: sonicso1ES-arm64
-      sonic_slave: sonic-slave-bookworm-arm64
+      sonic_slave: sonic-slave-bookworm
       swss_common_artifact_name: sonic-swss-common-bookworm.arm64
       artifact_name: sonic-stp.arm64
