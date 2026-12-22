@@ -244,10 +244,12 @@ void mstp_ptx_gate(PORT_ID port_number)
 
 	if (mstp_ptx_selected_and_not_updtInfo(mstp_port) && !mstp_port->portEnabled)
 	{
+		// A disabled port goes through TRANSMIT_INIT to IDLE and sends nothing.
 		mstp_port->ptxState = MSTP_PTX_TRANSMIT_INIT;
-		flag = true;
+		mstp_ptx_action(port_number);
+		return;
 	}
-	
+
 	while (mstp_ptx(port_number))
 	{
 		flag = true;
