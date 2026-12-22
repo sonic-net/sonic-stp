@@ -199,8 +199,9 @@ void mstpdebug_display_bpdu(MSTP_BPDU *bpdu, bool rx)
                 bpdu->mst_config_id.config_digest[14],
                 bpdu->mst_config_id.config_digest[15]);
         
-        snprintf(config_id_string,sizeof(config_id_string),"%d:%s:%d:%s",
-                bpdu->mst_config_id.format_selector,bpdu->mst_config_id.name,
+        snprintf(config_id_string,sizeof(config_id_string),"%d:%.*s:%d:%s",
+                bpdu->mst_config_id.format_selector,
+                MSTP_NAME_LENGTH, bpdu->mst_config_id.name,
                 bpdu->mst_config_id.revision_number,buffer);
 
 		mstputil_bridge_to_string(&bpdu->cist_root, root_id_string, sizeof(root_id_string));
@@ -602,10 +603,10 @@ void mstpdm_mstp_bridge()
 			mstp_bridge->maxHops,
 			mstp_bridge->txHoldCount);
 
-	STP_DUMP("mstConfigId:\n\tformat_selector %u revision %u name %s\n",
+	STP_DUMP("mstConfigId:\n\tformat_selector %u revision %u name %.*s\n",
 		mstp_bridge->mstConfigId.format_selector,
 		mstp_bridge->mstConfigId.revision_number,
-		mstp_bridge->mstConfigId.name);
+		MSTP_NAME_LENGTH, mstp_bridge->mstConfigId.name);
 
     STP_DUMP ("\tconfig_digest ");
     mstpdebug_print_config_digest(mstp_bridge->mstConfigId.config_digest);
