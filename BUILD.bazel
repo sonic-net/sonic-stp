@@ -133,7 +133,7 @@ cc_binary(
         "-D_FORTIFY_SOURCE=3",
         "-std=c++11",
         "-Wall",
-        "-Wno-Wextra",
+        "-Wno-extra",
         "-Wno-unused-parameter",
         "-Wno-write-strings",
         "-Werror",
