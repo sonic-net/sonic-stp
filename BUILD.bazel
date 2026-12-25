@@ -38,13 +38,17 @@ cc_library(
         "lib/vlan_util.c",
     ],
     copts = [
+        # Match debian/rules hardening, overriding the toolchain default.
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=3",
         "-D_GNU_SOURCE",
         "-g",
-        "-DNDEBUG",
+        "-UNDEBUG",
     ],
     deps = [":stp_headers"],
     target_compatible_with = [
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
         "@sonic_build_infra//platforms:trixie",
     ],
 )
@@ -78,9 +82,28 @@ cc_library(
         "stp/stp_util.c",
     ],
     copts = [
-        "-w",
+        # Match debian/rules hardening, overriding the toolchain default.
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=3",
         "-Werror",
+        # Legacy C warnings exposed by the toolchain's -Wall/-Wextra.
+        # Keep them visible without weakening other errors (notably format-security).
+        "-Wno-error=address",
         "-Wno-error=address-of-packed-member",
+        "-Wno-error=maybe-uninitialized",
+        "-Wno-error=misleading-indentation",
+        "-Wno-error=parentheses",
+        "-Wno-error=pointer-sign",
+        "-Wno-error=return-type",
+        "-Wno-error=sign-compare",
+        "-Wno-error=strict-aliasing",
+        "-Wno-error=stringop-truncation",
+        "-Wno-error=switch",
+        "-Wno-error=type-limits",
+        "-Wno-error=unused-but-set-variable",
+        "-Wno-error=unused-function",
+        "-Wno-error=unused-parameter",
+        "-Wno-error=unused-variable",
         "-g",
         "-UNDEBUG",
     ],
@@ -92,6 +115,7 @@ cc_library(
     ],
     target_compatible_with = [
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
         "@sonic_build_infra//platforms:trixie",
     ],
 )
@@ -104,9 +128,12 @@ cc_binary(
         "stpsync/stp_sync.h",
     ],
     copts = [
+        # Match debian/rules hardening, overriding the toolchain default.
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=3",
         "-std=c++11",
         "-Wall",
-        "-Wno-extra",
+        "-Wno-Wextra",
         "-Wno-unused-parameter",
         "-Wno-write-strings",
         "-Werror",
@@ -114,6 +141,7 @@ cc_binary(
         "-DNDEBUG",
     ],
     includes = ["stpsync"],
+    linkopts = ["-Wl,-z,noexecstack"],
     deps = [
         ":commonstp",
         ":stp",
@@ -124,6 +152,7 @@ cc_binary(
     ],
     target_compatible_with = [
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
         "@sonic_build_infra//platforms:trixie",
     ],
 )
@@ -135,13 +164,18 @@ cc_binary(
         "stpctl/stpctl.h",
     ],
     copts = [
+        # Match debian/rules hardening, overriding the toolchain default.
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=3",
         "-g",
-        "-DNDEBUG",
+        "-UNDEBUG",
     ],
     includes = ["stpctl"],
+    linkopts = ["-Wl,-z,noexecstack"],
     deps = [":stp_headers"],
     target_compatible_with = [
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
         "@sonic_build_infra//platforms:trixie",
     ],
 )
@@ -201,6 +235,7 @@ cc_library(
     ],
     target_compatible_with = [
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
         "@sonic_build_infra//platforms:trixie",
     ],
 )
@@ -238,6 +273,7 @@ cc_test(
     ],
     target_compatible_with = [
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
         "@sonic_build_infra//platforms:trixie",
     ],
 )

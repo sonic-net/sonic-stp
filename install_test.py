@@ -84,6 +84,11 @@ class StpInstallContractTest(unittest.TestCase):
                 self.assertIn(".debug_line", readelf("-SW", symbols))
                 self.assertNotRegex(readelf("-SW", binary), r"\.(?:z?debug_)\w+")
 
+                stack = re.search(r"GNU_STACK\s+.*", readelf("-lW", binary))
+                self.assertIsNotNone(stack, f"Expected GNU_STACK in {rel_path}")
+                self.assertRegex(stack.group(0), r"\sRW\s")
+                self.assertNotRegex(stack.group(0), r"\sRWE\s")
+
                 dynamic = readelf("-d", binary)
                 for needed in expected_needed:
                     self.assertIn(needed, dynamic)

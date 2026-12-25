@@ -8,12 +8,12 @@ module(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
-bazel_dep(name = "googletest", version = "1.16.0")
+bazel_dep(name = "googletest", version = "1.16.0", dev_dependency = True)
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.20")
 bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.27")
 bazel_dep(name = "rules_python", version = "1.9.0.sonic.2")
-bazel_dep(name = "rules_rs", version = "0.1.0")
+bazel_dep(name = "rules_rs", version = "0.1.0", dev_dependency = True)
 bazel_dep(name = "tar.bzl", version = "0.10.5.sonic.2")
 bazel_dep(
     name = "sonic-build-infra",
@@ -84,12 +84,12 @@ single_version_override(
     version = "1.0.1-dd732f9512a84966487951250adae8e3e5c9943e",
 )
 
-gcc = use_extension("@sonic_build_infra//toolchains/gcc:extensions.bzl", "gcc")
+gcc = use_extension("@sonic_build_infra//toolchains/gcc:extensions.bzl", "gcc", dev_dependency = True)
 use_repo(gcc, "gcc_toolchains")
 
-register_toolchains("@gcc_toolchains//:all")
+register_toolchains("@gcc_toolchains//:all", dev_dependency = True)
 
-python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python = use_extension("@rules_python//python/extensions:python.bzl", "python", dev_dependency = True)
 python.toolchain(
     is_default = True,
     python_version = "3.13",
@@ -98,27 +98,27 @@ python.toolchain(python_version = "3.11")
 
 # sonic-swss-common owns its Rust libraries; its module extension still requires
 # the consuming root to register the shared Rust toolchain.
-rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
+rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust", dev_dependency = True)
 use_repo(rules_rust, "rules_rust")
 
-rust = use_extension("@rules_rs//rs:rules_rust_reexported_extensions.bzl", "rust")
+rust = use_extension("@rules_rs//rs:rules_rust_reexported_extensions.bzl", "rust", dev_dependency = True)
 rust.toolchain(
     edition = "2021",
     versions = ["1.95.0"],
 )
 use_repo(rust, "rust_toolchains")
 
-register_toolchains("@rust_toolchains//:all")
+register_toolchains("@rust_toolchains//:all", dev_dependency = True)
 
-bindgen = use_extension("@rules_rs//rs:rules_rust_bindgen.bzl", "rules_rust_bindgen")
+bindgen = use_extension("@rules_rs//rs:rules_rust_bindgen.bzl", "rules_rust_bindgen", dev_dependency = True)
 use_repo(bindgen, "rules_rust_bindgen")
 
-register_toolchains("@rules_rust_bindgen//:all")
+register_toolchains("@rules_rust_bindgen//:all", dev_dependency = True)
 
-toolchains = use_extension("@tar.bzl//tar:extensions.bzl", "toolchains")
+toolchains = use_extension("@tar.bzl//tar:extensions.bzl", "toolchains", dev_dependency = True)
 use_repo(toolchains, "bsd_tar_toolchains")
 
-register_toolchains("@bsd_tar_toolchains//:all")
+register_toolchains("@bsd_tar_toolchains//:all", dev_dependency = True)
 
 apt = use_extension("@rules_distroless//apt:extensions.bzl", "apt")
 apt.import_lock(lock = "@sonic_build_infra//apt:apt.lock.json")

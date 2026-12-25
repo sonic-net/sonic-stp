@@ -5,6 +5,7 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,10 +14,11 @@ jobs:
   package:
     name: STP daemon and CLI (Trixie amd64)
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'merge_group' && 60 || 360 }}
     container: debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
     steps:
       - name: Install runner tools
-        run: apt-get update && apt-get install -y --no-install-recommends binutils build-essential ca-certificates curl file git patch python3 tar unzip xz-utils zstd
+        run: apt-get update && apt-get install -y --no-install-recommends binutils ca-certificates curl file git patch python3 tar unzip xz-utils zstd
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
@@ -24,11 +26,37 @@ jobs:
         with:
           bazelisk-version: 1.29.0
           repository-cache: true
+      - name: Configure shared source mirrors
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main/ci/source_mirrors.cfg -o "$RUNNER_TEMP/source_mirrors.cfg"
+          echo "c28e6882aa9ebed84fd32586112e5fbfe9684af4e4aaa9942170919a3cbd308e  $RUNNER_TEMP/source_mirrors.cfg" | sha256sum -c -
+          echo "common --downloader_config=$RUNNER_TEMP/source_mirrors.cfg" >> .bazelrc
+      - name: Prepare the pinned Cosmos build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main/ci"
+          curl -fsSL "$source/github_sources.py" -o "$RUNNER_TEMP/github_sources.py"
+          curl -fsSL "$source/github_sources/cosmos-4.0.2.json" -o "$RUNNER_TEMP/cosmos.json"
+          echo "06836c38c56aa0e77e1f7adac68b6463f8f1e920e0beb000061cec5b7f5ec1f2  $RUNNER_TEMP/github_sources.py" | sha256sum -c -
+          echo "1579ad34288945a28a2d77f96f4764b8910dd3d856d688971e46e63e58119af5  $RUNNER_TEMP/cosmos.json" | sha256sum -c -
+          python3 "$RUNNER_TEMP/github_sources.py" --manifest "$RUNNER_TEMP/cosmos.json" \
+            --distdir "$RUNNER_TEMP/stp-distdir" --cache-dir "$RUNNER_TEMP/stp-tools-cache" \
+            --receipt "$RUNNER_TEMP/stp-tools.json"
+          echo "common --distdir=$RUNNER_TEMP/stp-distdir" >> .bazelrc
       - name: Build and test STP payload
         shell: bash
         run: |
           set -euo pipefail
-          bazel build //:runtime //:runtime.debug_symbols //:runtime_packages.json
-          bazel test --nocache_test_results //:install_test //:stp_tests
-          tar -tf "$(bazel cquery --output=files //:runtime)" | grep -F 'usr/bin/stpd'
-          tar -tf "$(bazel cquery --output=files //:runtime)" | grep -F 'usr/bin/stpctl'
+          bazel_args=(--lockfile_mode=update -c opt)
+          bazel build "${bazel_args[@]}" //:runtime //:runtime.debug_symbols //:runtime_packages.json
+          # Exercise the declared libevent runfiles, not a runner-installed copy.
+          if dpkg-query -W -f='${Status}' libevent-2.1-7t64 2>/dev/null | grep -q 'install ok installed'; then
+            echo "Unexpected host libevent installation" >&2
+            exit 1
+          fi
+          bazel test "${bazel_args[@]}" --nocache_test_results //:install_test //:stp_tests
+          tar -tf "$(bazel cquery "${bazel_args[@]}" --output=files //:runtime)" | grep -F 'usr/bin/stpd'
+          tar -tf "$(bazel cquery "${bazel_args[@]}" --output=files //:runtime)" | grep -F 'usr/bin/stpctl'
